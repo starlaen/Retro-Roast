@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5">
+    <title>Retro Roast · Kafe</title>
+    <!-- Google Fonts: Poppins -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS via CDN (digunakan untuk mempercepat layout, tetap dengan sentuhan custom) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* ===== CUSTOM STYLE ===== */
+        * { font-family: 'Poppins', sans-serif; scroll-behavior: smooth; }
+        body { background: #fcf6ee; }
+        /* tema hangat: coklat, krem, oranye lembut */
+        .bg-retro { background: #3e2c1b; }
+        .bg-retro-light { background: #f3e5d6; }
+        .bg-retro-warm { background: #fae1c3; }
+        .text-retro { color: #3e2c1b; }
+        .border-retro { border-color: #b68b6b; }
+        .hover-lift { transition: all 0.2s ease; }
+        .hover-lift:hover { transform: translateY(-6px); box-shadow: 0 16px 30px -8px rgba(62, 44, 27, 0.2); }
+        .toast-message {
+            position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+            background: #3e2c1b; color: #fcf6ee; padding: 0.75rem 2rem;
+            border-radius: 40px; box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+            z-index: 999; font-weight: 500; letter-spacing: 0.3px;
+            transition: opacity 0.3s, transform 0.3s; opacity: 0; pointer-events: none;
+        }
+        .toast-message.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+        /* sidebar keranjang */
+        .cart-sidebar {
+            position: fixed; top: 0; right: -420px; width: 380px; max-width: 90vw;
+            height: 100vh; background: #fffcf7; box-shadow: -6px 0 24px rgba(0,0,0,0.08);
+            z-index: 1000; transition: right 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+            padding: 1.5rem 1rem; overflow-y: auto; display: flex; flex-direction: column;
+            border-left: 2px solid #e5d5c0;
+        }
+        .cart-sidebar.open { right: 0; }
+        .cart-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.2); backdrop-filter: blur(2px);
+            z-index: 999; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .cart-overlay.show { opacity: 1; pointer-events: auto; }
+        /* card menu */
+        .menu-card {
+            background: white; border-radius: 20px; overflow: hidden;
+            border: 1px solid #eddccb; transition: 0.2s;
+        }
+        .menu-card img { height: 160px; width: 100%; object-fit: cover; background: #d9c6b0; }
+        .btn-primary { background: #3e2c1b; color: white; padding: 0.5rem 1.2rem; border-radius: 40px; font-weight: 600; transition: 0.15s; border: none; cursor: pointer; }
+        .btn-primary:hover { background: #2c1f12; transform: scale(0.97); }
+        .btn-outline { background: transparent; border: 2px solid #3e2c1b; color: #3e2c1b; padding: 0.4rem 1rem; border-radius: 40px; font-weight: 600; transition: 0.15s; cursor: pointer; }
+        .btn-outline:hover { background: #3e2c1b; color: white; }
+        .quantity-btn { width: 30px; height: 30px; border-radius: 50%; border: none; background: #f0e3d6; font-weight: 700; font-size: 1.2rem; cursor: pointer; transition: 0.1s; }
+        .quantity-btn:hover { background: #dccbbc; }
+        /* scroll custom */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f3e5d6; }
+        ::-webkit-scrollbar-thumb { background: #b68b6b; border-radius: 20px; }
+        /* badge keranjang */
+        .cart-badge { background: #c0392b; color: white; border-radius: 40px; padding: 0.1rem 0.6rem; font-size: 0.8rem; font-weight: 600; margin-left: 6px; }
+        .footer-social a { opacity: 0.7; transition: 0.15s; }
+        .footer-social a:hover { opacity: 1; }
+    </style>
+</head>
+<body>
+    <!-- ===== TOAST NOTIF ===== -->
+    <div id="toast" class="toast-message">✔️ Item ditambahkan</div>
+
+    <!-- ===== OVERLAY & SIDEBAR KERANJANG ===== -->
+    <div id="cartOverlay" class="cart-overlay" onclick="closeCart()"></div>
+    <div id="cartSidebar" class="cart-sidebar">
+        <div class="flex justify-between items-center mb-4 border-b pb-3 border-retro">
+            <h2 class="text-xl font-bold text-retro">🛒 Keranjang</h2>
+            <button onclick="closeCart()" class="text-2xl text-retro/60 hover:text-retro">&times;</button>
+        </div>
+        <div id="cartItemsList" class="flex-1 space-y-3 overflow-y-auto"></div>
+        <div class="border-t border-retro/30 pt-4 mt-2">
+            <div class="flex justify-between font-bold text-lg"><span>Total</span><span id="cartTotalPrice">Rp 0</span></div>
+            <button id="checkoutBtn" onclick="openCheckout()" class="btn-primary w-full mt-3 text-center disabled:opacity-40 disabled:cursor-not-allowed" disabled>Lanjutkan ke Pembayaran</button>
+            <button onclick="clearCart()" class="text-sm text-red-600/70 mt-2 hover:text-red-700">Kosongkan Keranjang</button>
+        </div>
+    </div>
+
+    <!-- ===== HEADER & NAV ===== -->
+    <header class="sticky top-0 z-50 bg-retro text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">☕</span>
+                <span class="font-bold text-xl tracking-wide">Retro Roast</span>
+            </div>
+            <nav class="hidden md:flex items-center gap-6 text-sm font-medium">
+                <a href="#menu" class="hover:text-amber-200 transition">Menu</a>
+                <a href="#tentang" class="hover:text-amber-200 transition">Tentang Kami</a>
+                <button onclick="openCart()" class="relative flex items-center gap-1 bg-white/10 px-3 py-1.5 rounded-full hover:bg-white/20">
+                    🛒 <span id="cartCount" class="cart-badge">0</span>
+                </button>
+            </nav>
+            <!-- mobile menu -->
+            <div class="flex md:hidden items-center gap-2">
+                <button onclick="openCart()" class="relative flex items-center gap-1 bg-white/10 px-3 py-1.5 rounded-full">
+                    🛒 <span id="cartCountMobile" class="cart-badge">0</span>
+                </button>
+                <button id="mobileMenuBtn" class="text-2xl">☰</button>
+            </div>
+        </div>
+        <!-- mobile nav dropdown -->
+        <div id="mobileNav" class="md:hidden bg-retro/95 px-4 pb-3 hidden flex-col gap-2 text-sm">
+            <a href="#menu" class="hover:text-amber-200 py-1">Menu</a>
+            <a href="#tentang" class="hover:text-amber-200 py-1">Tentang Kami</a>
+        </div>
+    </header>
+
+    <!-- ===== HERO (opsional) ===== -->
+    <section class="bg-retro-warm py-10 text-center border-b border-retro/20">
+        <div class="max-w-3xl mx-auto px-4">
+            <h1 class="text-4xl md:text-5xl font-bold text-retro">☕ Hangat & Nikmat</h1>
+            <p class="text-retro/80 mt-2">Kopi spesial & camilan teman ngopi di musim dingin</p>
+        </div>
+    </section>
+
+    <!-- ===== MENU SECTION ===== -->
+    <section id="menu" class="max-w-7xl mx-auto px-4 py-10">
+        <h2 class="text-3xl font-bold text-retro mb-8 text-center">～ Menu Pilihan ～</h2>
+        <div id="menuGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    </section>
+
+    <!-- ===== TENTANG KAMI ===== -->
+    <section id="tentang" class="max-w-5xl mx-auto px-4 py-12 border-t border-retro/20">
+        <h2 class="text-3xl font-bold text-retro mb-4">Tentang Kami</h2>
+        <p class="text-retro/80 max-w-2xl">Retro Roast hadir sejak 2020, menyajikan kopi specialty dengan sentuhan klasik. Kami percaya setiap cangkir kopi adalah cerita hangat di tengah kesibukan.</p>
+        <div class="mt-4 text-retro/70 text-sm">📍 Jl. Kopi Nusantara No. 12, Bandung  •  🕐 08.00 – 22.00 WIB</div>
+    </section>
+
+    <!-- ===== FOOTER ===== -->
+    <footer class="bg-retro text-white/80 py-6 mt-10">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div class="text-sm">☕ Retro Roast · 2026</div>
+            <div class="flex gap-4 text-sm footer-social">
+                <a href="#">Instagram</a>
+                <a href="#">Facebook</a>
+                <a href="#">Twitter</a>
+            </div>
+            <div class="text-sm">🕐 08.00 – 22.00 WIB</div>
+        </div>
+    </footer>
+
+    <!-- ============================================================ -->
+    <!-- ===== JAVASCRIPT ===== -->
+    <script>
+        (function() {
+            'use strict';
+
+            // ===== DATA MENU =====
+            const menuData = [
+                // Kopi (6 item)
+                { id: 'c1', name: 'Espresso', desc: 'Kopi hitam pekat khas Italia', price: 25000, category: 'kopi', img: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=400&h=300&fit=crop&crop=center' },
+                { id: 'c2', name: 'Cappuccino', desc: 'Espresso + susu kukus + busa', price: 32000, category: 'kopi', img: 'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=400&h=300&fit=crop&crop=center' },
+                { id: 'c3', name: 'Latte', desc: 'Kopi susu lembut dengan seni', price: 34000, category: 'kopi', img: 'https://images.unsplash.com/photo-1541167760496-1628856ab772?w=400&h=300&fit=crop&crop=center' },
+                { id: 'c4', name: 'Mocha', desc: 'Perpaduan kopi & cokelat', price: 36000, category: 'kopi', img: 'https://images.unsplash.com/photo-1558126319-c9feecbf57ee?w=400&h=300&fit=crop&crop=center' },
+                { id: 'c5', name: 'Americano', desc: 'Espresso + air panas', price: 23000, category: 'kopi', img: 'https://images.unsplash.com/photo-1551030173-1220a5d6c3e4?w=400&h=300&fit=crop&crop=center' },
+                { id: 'c6', name: 'Macchiato', desc: 'Espresso + sedikit susu', price: 29000, category: 'kopi', img: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=400&h=300&fit=crop&crop=center' },
+                // Makanan (4 item)
+                { id: 'f1', name: 'Croissant', desc: 'Renyah, mentega, dan lembut', price: 18000, category: 'makanan', img: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=400&h=300&fit=crop&crop=center' },
+                { id: 'f2', name: 'Pancake', desc: '3 layer dengan sirup maple', price: 28000, category: 'makanan', img: 'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=400&h=300&fit=crop&crop=center' },
+                { id: 'f3', name: 'Donut', desc: 'Glaze cokelat & taburan', price: 15000, category: 'makanan', img: 'https://images.unsplash.com/photo-1551024601-bec78aea704b?w=400&h=300&fit=crop&crop=center' },
+                { id: 'f4', name: 'Sandwich', desc: 'Roti gandum + daging asap', price: 32000, category: 'makanan', img: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=400&h=300&fit=crop&crop=center' }
+            ];
+
+            // ===== STATE =====
+            let cart = []; // { id, name, price, quantity, img }
+            let currentOrderNumber = 0;
+
+            // ===== DOM REFS =====
+            const menuGrid = document.getElementById('menuGrid');
+            const cartItemsList = document.getElementById('cartItemsList');
+            const cartTotalPrice = document.getElementById('cartTotalPrice');
+            const cartCount = document.getElementById('cartCount');
+            const cartCountMobile = document.getElementById('cartCountMobile');
+            const checkoutBtn = document.getElementById('checkoutBtn');
+            const toast = document.getElementById('toast');
+
+            // ===== LOAD FROM localStorage =====
+            function loadCart() {
+                try {
+                    const stored = localStorage.getItem('retro_cart');
+                    if (stored) cart = JSON.parse(stored);
+                    if (!Array.isArray(cart)) cart = [];
+                } catch { cart = []; }
+                // bersihkan item invalid
+                cart = cart.filter(item => item && typeof item === 'object' && item.id);
+                updateUI();
+            }
+
+            function saveCart() {
+                localStorage.setItem('retro_cart', JSON.stringify(cart));
+            }
+
+            // ===== RENDER MENU =====
+            function renderMenu() {
+                menuGrid.innerHTML = '';
+                menuData.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'menu-card hover-lift';
+                    card.innerHTML = `
+                        <img src="${item.img}" alt="${item.name}" loading="lazy" onerror="this.src='https://via.placeholder.com/400x300?text=Kopi'">
+                        <div class="p-4">
+                            <div class="flex justify-between items-start">
+                                <h3 class="font-bold text-retro text-lg">${item.name}</h3>
+                                <span class="bg-retro-light px-3 py-0.5 rounded-full text-sm font-semibold text-retro">Rp ${item.price.toLocaleString()}</span>
+                            </div>
+                            <p class="text-sm text-retro/70 mt-1">${item.desc}</p>
+                            <button class="btn-primary w-full mt-3 text-sm" data-id="${item.id}">+ Tambah ke Keranjang</button>
+                        </div>
+                    `;
+                    menuGrid.appendChild(card);
+                });
+
+                // event listener tombol tambah
+                document.querySelectorAll('.menu-card .btn-primary').forEach(btn => {
+                    btn.addEventListener('click', function(e) {
+                        const id = this.dataset.id;
+                        const product = menuData.find(p => p.id === id);
+                        if (product) addToCart(product);
+                    });
+                });
+            }
+
+            // ===== CART OPERATIONS =====
+            function addToCart(product) {
+                const existing = cart.find(item => item.id === product.id);
+                if (existing) {
+                    existing.quantity += 1;
+                } else {
+                    cart.push({ ...product, quantity: 1 });
+                }
+                saveCart();
+                updateUI();
+                showToast(`✔️ ${product.name} ditambahkan`);
+            }
+
+            function removeFromCart(id) {
+                cart = cart.filter(item => item.id !== id);
+                saveCart();
+                updateUI();
+            }
+
+            function updateQuantity(id, delta) {
+                const item = cart.find(i => i.id === id);
+                if (!item) return;
+                item.quantity += delta;
+                if (item.quantity <= 0) {
+                    removeFromCart(id);
+                    return;
+                }
+                saveCart();
+                updateUI();
+            }
+
+            function clearCart() {
+                if (cart.length === 0) return;
+                if (confirm('Kosongkan keranjang?')) {
+                    cart = [];
+                    saveCart();
+                    updateUI();
+                    closeCart();
+                }
+            }
+
+            // ===== UI UPDATE =====
+            function updateUI() {
+                // badge
+                const totalItems = cart.reduce((acc, i) => acc + i.quantity, 0);
+                cartCount.textContent = totalItems;
+                cartCountMobile.textContent = totalItems;
+
+                // total harga
+                const totalPrice = cart.reduce((acc, i) => acc + (i.price * i.quantity), 0);
+                cartTotalPrice.textContent = `Rp ${totalPrice.toLocaleString()}`;
+
+                // tombol checkout
+                checkoutBtn.disabled = cart.length === 0;
+
+                // render list keranjang
+                renderCartItems();
+
+                // simpan ke localStorage
+                saveCart();
+            }
+
+            function renderCartItems() {
+                if (cart.length === 0) {
+                    cartItemsList.innerHTML = `<p class="text-retro/60 text-center py-8">Keranjang kosong</p>`;
+                    return;
+                }
+                let html = '';
+                cart.forEach(item => {
+                    const subtotal = item.price * item.quantity;
+                    html += `
+                        <div class="flex items-center gap-3 bg-white p-3 rounded-xl border border-retro/20 shadow-sm">
+                            <img src="${item.img}" alt="${item.name}" class="w-14 h-14 rounded-lg object-cover" onerror="this.src='https://via.placeholder.com/80'">
+                            <div class="flex-1 min-w-0">
+                                <div class="font-semibold text-retro text-sm">${item.name}</div>
+                                <div class="text-xs text-retro/70">Rp ${item.price.toLocaleString()}</div>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button class="quantity-btn" onclick="updateQuantity('${item.id}', -1)">−</button>
+                                <span class="w-6 text-center font-medium">${item.quantity}</span>
+                                <button class="quantity-btn" onclick="updateQuantity('${item.id}', 1)">+</button>
+                            </div>
+                            <div class="text-sm font-semibold text-retro ml-1">Rp ${subtotal.toLocaleString()}</div>
+                            <button onclick="removeFromCart('${item.id}')" class="text-red-500/70 hover:text-red-600 text-xl leading-4 ml-1">✕</button>
+                        </div>
+                    `;
+                });
+                cartItemsList.innerHTML = html;
+            }
+
+            // ===== TOAST =====
+            let toastTimer;
+            function showToast(msg) {
+                toast.textContent = msg;
+                toast.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+            }
+
+            // ===== SIDEBAR =====
+            window.openCart = function() {
+                document.getElementById('cartSidebar').classList.add('open');
+                document.getElementById('cartOverlay').classList.add('show');
+                document.body.style.overflow = 'hidden';
+            };
+            window.closeCart = function() {
+                document.getElementById('cartSidebar').classList.remove('open');
+                document.getElementById('cartOverlay').classList.remove('show');
+                document.body.style.overflow = '';
+            };
+
+            // ===== CHECKOUT (gimmick pembayaran) =====
+            window.openCheckout = function() {
+                if (cart.length === 0) return;
+                closeCart();
+
+                // Hitung total
+                const totalAwal = cart.reduce((acc, i) => acc + (i.price * i.quantity), 0);
+                const diskon = totalAwal > 100000 ? 10000 : (totalAwal > 50000 ? 5000 : 0);
+                const totalBayar = totalAwal - diskon;
+
+                // Buat ringkasan
+                let detailItems = cart.map(i => `${i.name} x${i.quantity}`).join(', ');
+                const orderNumber = Date.now().toString().slice(-6);
+                currentOrderNumber = orderNumber;
+
+                // Tampilkan konfirmasi (alert dengan format)
+                const msg = `
+                🧾 RINGKASAN PESANAN
+                ────────────────────
+                ${detailItems || '—'}
+                Total awal : Rp ${totalAwal.toLocaleString()}
+                Diskon     : Rp ${diskon.toLocaleString()}
+                Total bayar: Rp ${totalBayar.toLocaleString()}
+                ────────────────────
+                Klik OK untuk bayar.
+                `;
+                if (confirm(msg)) {
+                    // Proses pembayaran
+                    alert(`✅ Pesanan berhasil! \nNomor pesanan #${orderNumber} \nSilakan tunjukkan ke kasir.`);
+                    // simpan riwayat (opsional)
+                    const history = JSON.parse(localStorage.getItem('retro_history') || '[]');
+                    history.push({ order: orderNumber, items: cart.map(i => ({ ...i })), total: totalBayar, date: new Date().toISOString() });
+                    localStorage.setItem('retro_history', JSON.stringify(history.slice(-20)));
+
+                    // kosongkan cart
+                    cart = [];
+                    saveCart();
+                    updateUI();
+                    showToast('🎉 Pesanan selesai!');
+                }
+            };
+
+            // ===== MOBILE NAV =====
+            document.getElementById('mobileMenuBtn')?.addEventListener('click', function() {
+                const nav = document.getElementById('mobileNav');
+                nav.classList.toggle('hidden');
+            });
+
+            // ===== INIT =====
+            renderMenu();
+            loadCart();
+
+            // ===== GLOBAL EXPOSE untuk inline onclick =====
+            window.addToCart = addToCart;
+            window.removeFromCart = removeFromCart;
+            window.updateQuantity = updateQuantity;
+            window.clearCart = clearCart;
+            window.openCheckout = openCheckout;
+            window.closeCart = closeCart;
+            window.openCart = openCart;
+
+            // agar tombol di sidebar bekerja
+            // tutup sidebar jika klik overlay
+            document.getElementById('cartOverlay')?.addEventListener('click', closeCart);
+
+        })();
+    </script>
+</body>
+</html>
